@@ -57,28 +57,22 @@
             <span class="section-meta" id="year-days"></span>
           </div>
 
-          <div class="hm">
-            <div class="hm-days" aria-hidden="true">
-              <span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span>Sun</span>
-            </div>
-            <div class="hm-scroll" id="hm-scroll">
-              <div class="hm-grid" id="hm-grid" role="group" aria-labelledby="hm-title" aria-describedby="hm-help"></div>
-            </div>
-          </div>
+          <div class="hm-grid" id="hm-grid" role="group" aria-labelledby="hm-title" aria-describedby="hm-help"></div>
           <p id="hm-help" class="sr-only">
-            Each square is one day. Arrow keys move by day and week, Page Up and Page Down by four weeks,
-            Home and End to the start or end of the week. Press Enter to log or edit the selected day.
+            Each square is one week, oldest at the top left and this week at the bottom right. Arrow keys move
+            between weeks, up and down by 13 weeks. Press Enter to go to the days of the selected week.
           </p>
 
           <div class="legend">
-            <span class="legend-scale" role="list" aria-label="Legend: minutes trained per day">
+            <span class="legend-title" id="legend-title">Minutes per week</span>
+            <span class="legend-scale" role="list" aria-labelledby="legend-title">
               <span class="legend-item" role="listitem"><i class="swatch l0"></i>None</span>
-              <span class="legend-item" role="listitem"><i class="swatch l1"></i>1–29</span>
-              <span class="legend-item" role="listitem"><i class="swatch l2"></i>30–59</span>
-              <span class="legend-item" role="listitem"><i class="swatch l3"></i>60–89</span>
-              <span class="legend-item" role="listitem"><i class="swatch l4"></i>90+ min</span>
+              <span class="legend-item" role="listitem"><i class="swatch l1"></i>1–89</span>
+              <span class="legend-item" role="listitem"><i class="swatch l2"></i>90–179</span>
+              <span class="legend-item" role="listitem"><i class="swatch l3"></i>180–269</span>
+              <span class="legend-item" role="listitem"><i class="swatch l4"></i>270+</span>
             </span>
-            <span class="legend-item legend-today"><i class="swatch l0 is-today"></i>Today</span>
+            <span class="legend-item legend-today"><i class="swatch l0 is-today"></i>This week</span>
           </div>
 
           <div class="day-detail" id="day-detail" aria-live="polite"></div>
@@ -131,6 +125,7 @@
         </div>
         <p class="form-error" id="log-error" role="alert" hidden></p>
         <button type="submit" class="btn btn-primary btn-block" id="log-save">Save</button>
+        <button type="button" class="btn btn-ghost-danger btn-block" id="log-delete" hidden>Delete workout</button>
       </form>
     </dialog>
 

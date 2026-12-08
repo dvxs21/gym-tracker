@@ -65,13 +65,32 @@ export function monthTotals(entries: Entries, today: DateKey): MonthTotals {
   return totals;
 }
 
-/** Lower bounds (minutes) for shades 1–4: 1–29, 30–59, 60–89, 90+. */
-export const LEVEL_THRESHOLDS = [1, 30, 60, 90] as const;
+export interface Totals {
+  days: number;
+  minutes: number;
+  exercises: number;
+}
 
-export function levelFor(minutes: number | undefined): 0 | 1 | 2 | 3 | 4 {
-  if (!minutes || minutes < LEVEL_THRESHOLDS[0]) return 0;
-  if (minutes < LEVEL_THRESHOLDS[1]) return 1;
-  if (minutes < LEVEL_THRESHOLDS[2]) return 2;
-  if (minutes < LEVEL_THRESHOLDS[3]) return 3;
+/** Totals for a set of days (e.g. the 7 dates of a week). */
+export function totalsFor(entries: Entries, dates: readonly DateKey[]): Totals {
+  const t: Totals = { days: 0, minutes: 0, exercises: 0 };
+  for (const d of dates) {
+    const w = entries[d];
+    if (!w) continue;
+    t.days += 1;
+    t.minutes += w.minutes;
+    t.exercises += w.exercises;
+  }
+  return t;
+}
+
+/** Lower bounds (minutes per week) for shades 1–4: 1–89, 90–179, 180–269, 270+. */
+export const WEEK_THRESHOLDS = [1, 90, 180, 270] as const;
+
+export function weekLevelFor(minutes: number): 0 | 1 | 2 | 3 | 4 {
+  if (minutes < WEEK_THRESHOLDS[0]) return 0;
+  if (minutes < WEEK_THRESHOLDS[1]) return 1;
+  if (minutes < WEEK_THRESHOLDS[2]) return 2;
+  if (minutes < WEEK_THRESHOLDS[3]) return 3;
   return 4;
 }

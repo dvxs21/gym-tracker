@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { levelFor, monthTotals, parseExercises, parseMinutes } from '../../src/model';
+import { monthTotals, parseExercises, parseMinutes, totalsFor, weekLevelFor } from '../../src/model';
 
 describe('field parsing', () => {
   it('minutes must be a positive whole number', () => {
@@ -18,9 +18,14 @@ describe('field parsing', () => {
   });
 });
 
-describe('levels', () => {
-  it('buckets minutes into the five ranges', () => {
-    expect([undefined, 0, 1, 29, 30, 59, 60, 89, 90, 300].map(levelFor)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
+describe('week levels', () => {
+  it('buckets weekly minutes: 1–89, 90–179, 180–269, 270+', () => {
+    expect([0, 1, 89, 90, 179, 180, 269, 270, 900].map(weekLevelFor)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4]);
+  });
+  it('sums a week', () => {
+    const e = { '2026-12-07': { minutes: 50, exercises: 5 }, '2026-12-09': { minutes: 40, exercises: 0 }, '2026-12-14': { minutes: 99, exercises: 9 } };
+    const week = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12', '2026-12-13'];
+    expect(totalsFor(e, week)).toEqual({ days: 2, minutes: 90, exercises: 5 });
   });
 });
 

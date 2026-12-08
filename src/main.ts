@@ -5,12 +5,23 @@ import {
   formatLong,
   formatMedium,
   formatMonthLong,
+  formatRange,
   isValidDateKey,
   parseDateKey,
+  startOfWeek,
   todayKey,
 } from './dates';
-import { buildLayout, moveKey, type HeatmapLayout } from './heatmap';
-import { type Entries, type Workout, levelFor, monthTotals, parseExercises, parseMinutes } from './model';
+import { COLS, buildLayout, moveWeek, type HeatmapLayout } from './heatmap';
+import {
+  type Entries,
+  type Totals,
+  type Workout,
+  monthTotals,
+  parseExercises,
+  parseMinutes,
+  totalsFor,
+  weekLevelFor,
+} from './model';
 import { STORAGE_KEY, buildBackup, loadEntries, parseBackup, saveEntries } from './storage';
 
 // ---------- DOM ----------
@@ -33,7 +44,6 @@ const el = {
   statMinutes: $('stat-minutes'),
   statExercises: $('stat-exercises'),
   yearDays: $('year-days'),
-  hmScroll: $('hm-scroll'),
   hmGrid: $('hm-grid'),
   detail: $('day-detail'),
   entryCount: $('entry-count'),
@@ -52,6 +62,7 @@ const el = {
   eMinutes: $('e-minutes'),
   eExercises: $('e-exercises'),
   logError: $('log-error'),
+  logDelete: $<HTMLButtonElement>('log-delete'),
   confirm: $<HTMLDialogElement>('confirm-dialog'),
   confirmTitle: $('confirm-title'),
   confirmBody: $('confirm-body'),
@@ -69,13 +80,17 @@ const state = {
   storage: 'ok' as StorageState,
   storageError: '',
   today: todayKey(),
-  selected: todayKey(),
+  /** Monday of the selected week. */
+  selectedWeek: startOfWeek(todayKey()),
   layout: null as HeatmapLayout | null,
+  /** Day row to refocus once the log sheet closes. */
+  returnFocusDate: null as DateKey | null,
   /** Date whose stored values are currently loaded into the form, if any. */
   formLoadedFrom: null as DateKey | null,
 };
 
-const cellByDate = new Map<DateKey, HTMLButtonElement>();
+/** Week squares keyed by the week's Monday. */
+const cellByWeek = new Map<DateKey, HTMLButtonElement>();
 
 // ---------- Persistence ----------
 
@@ -182,7 +197,7 @@ function animateNumber(node: HTMLElement, to: number): void {
 }
 
 function popCell(date: DateKey): void {
-  const cell = cellByDate.get(date);
+  const cell = cellByWeek.get(startOfWeek(date));
   if (!cell || reducedMotion.matches) return;
   cell.classList.remove('is-popping');
   void cell.offsetWidth;
@@ -226,78 +241,84 @@ function renderStats(): void {
 function buildGrid(): void {
   const layout = buildLayout(state.today);
   state.layout = layout;
-  cellByDate.clear();
+  cellByWeek.clear();
   const frag = document.createDocumentFragment();
 
-  for (const m of layout.monthLabels) {
-    const label = document.createElement('span');
-    label.className = 'hm-month';
-    label.setAttribute('aria-hidden', 'true');
-    label.style.gridColumn = `${m.col + 1} / span 4`;
-    label.textContent = m.label;
-    frag.appendChild(label);
-  }
-
-  // DOM order is chronological (week by week) so screen readers read in date order;
-  // CSS grid placement draws weeks as columns and weekdays as rows.
-  layout.weeks.forEach((week, c) => {
-    week.forEach((date, r) => {
-      if (date > state.today) {
-        const blank = document.createElement('span');
-        blank.className = 'cell is-future';
-        blank.setAttribute('aria-hidden', 'true');
-        blank.style.gridColumn = String(c + 1);
-        blank.style.gridRow = String(r + 2);
-        frag.appendChild(blank);
-        return;
-      }
+  layout.rowLabels.forEach((labels, r) => {
+    const row = document.createElement('div');
+    row.className = 'hm-row';
+    for (const m of labels) {
+      const label = document.createElement('span');
+      label.className = 'hm-month';
+      label.setAttribute('aria-hidden', 'true');
+      label.style.gridColumn = `${m.col + 1} / span 3`;
+      label.textContent = m.label;
+      row.appendChild(label);
+    }
+    for (let c = 0; c < COLS; c++) {
+      const i = r * COLS + c;
+      const monday = layout.weeks[i]![0]!;
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'cell';
-      btn.dataset.date = date;
+      btn.dataset.week = monday;
+      btn.dataset.index = String(i);
       btn.tabIndex = -1;
       btn.style.gridColumn = String(c + 1);
-      btn.style.gridRow = String(r + 2);
-      if (date === state.today) {
+      if (monday === layout.lastWeekStart) {
         btn.classList.add('is-today');
         btn.setAttribute('aria-current', 'date');
       }
-      cellByDate.set(date, btn);
-      frag.appendChild(btn);
-    });
+      cellByWeek.set(monday, btn);
+      row.appendChild(btn);
+    }
+    frag.appendChild(row);
   });
 
   el.hmGrid.replaceChildren(frag);
   renderCells();
-  // Start at the most recent weeks; older weeks are to the left.
-  requestAnimationFrame(() => {
-    el.hmScroll.scrollLeft = el.hmScroll.scrollWidth;
-  });
+}
+
+function weekDates(monday: DateKey): DateKey[] {
+  return Array.from({ length: 7 }, (_, d) => addDays(monday, d));
+}
+
+function describeTotals(t: Totals): string {
+  if (!t.days) return 'no workouts';
+  return `${plural(t.minutes, 'minute', 'minutes')}, ${plural(t.days, 'gym day', 'gym days')}, ${plural(t.exercises, 'exercise', 'exercises')}`;
 }
 
 function renderCells(): void {
-  if (!state.layout) return;
+  const layout = state.layout;
+  if (!layout) return;
   let yearDays = 0;
-  for (const [date, btn] of cellByDate) {
-    const w = state.entries[date];
-    if (w) yearDays += 1;
-    const level = levelFor(w?.minutes);
+  for (const week of layout.weeks) {
+    const monday = week[0]!;
+    const btn = cellByWeek.get(monday);
+    if (!btn) continue;
+    const t = totalsFor(state.entries, week);
+    yearDays += t.days;
     btn.classList.remove('l0', 'l1', 'l2', 'l3', 'l4');
-    btn.classList.add(`l${level}`);
-    const selected = date === state.selected;
+    btn.classList.add(`l${weekLevelFor(t.minutes)}`);
+    const selected = monday === state.selectedWeek;
     btn.classList.toggle('is-selected', selected);
     btn.tabIndex = selected ? 0 : -1;
-    const todayNote = date === state.today ? ', today' : '';
-    btn.setAttribute('aria-label', `${formatLong(date)}${todayNote}: ${w ? describeWorkout(w) : 'no workout'}`);
+    const thisWeek = monday === layout.lastWeekStart ? ', this week' : '';
+    btn.setAttribute('aria-label', `Week of ${formatRange(monday, week[6]!)}${thisWeek}: ${describeTotals(t)}`);
   }
   el.yearDays.textContent = plural(yearDays, 'gym day', 'gym days');
 }
 
 function renderDetail(): void {
-  const date = state.selected;
-  const w = state.entries[date];
-  const isToday = date === state.today;
+  const monday = state.selectedWeek;
+  const dates = weekDates(monday);
+  const t = totalsFor(state.entries, dates);
+  const isThisWeek = monday === startOfWeek(state.today);
   const hasAny = Object.keys(state.entries).length > 0;
+  const focusedDate =
+    el.detail.contains(document.activeElement) && document.activeElement instanceof HTMLElement
+      ? document.activeElement.dataset.date
+      : undefined;
 
   const wrap = document.createElement('div');
   wrap.className = 'detail-inner';
@@ -306,49 +327,91 @@ function renderDetail(): void {
   head.className = 'detail-head';
   const title = document.createElement('p');
   title.className = 'detail-date';
-  title.textContent = formatLong(date);
+  title.textContent = formatRange(monday, dates[6]!);
   head.appendChild(title);
-  if (isToday) {
+  if (isThisWeek) {
     const chip = document.createElement('span');
     chip.className = 'chip';
-    chip.textContent = 'Today';
+    chip.textContent = 'This week';
     head.appendChild(chip);
   }
   wrap.appendChild(head);
 
-  const body = document.createElement('div');
-  body.className = 'detail-body';
+  const figures = document.createElement('p');
+  figures.className = 'detail-figures';
+  figures.append(
+    figure(numberFmt.format(t.minutes), 'min'),
+    figure(numberFmt.format(t.days), t.days === 1 ? 'gym day' : 'gym days'),
+    figure(numberFmt.format(t.exercises), t.exercises === 1 ? 'exercise' : 'exercises'),
+  );
+  wrap.appendChild(figures);
 
-  if (w) {
-    const figures = document.createElement('p');
-    figures.className = 'detail-figures';
-    figures.append(
-      figure(numberFmt.format(w.minutes), 'min'),
-      figure(numberFmt.format(w.exercises), w.exercises === 1 ? 'exercise' : 'exercises'),
-    );
-    body.appendChild(figures);
-
-    const actions = document.createElement('div');
-    actions.className = 'detail-actions';
-    actions.append(
-      makeButton('Edit', 'btn btn-secondary btn-sm', () => openLog(date)),
-      makeButton('Delete', 'btn btn-ghost-danger btn-sm', () => confirmDelete(date)),
-    );
-    body.appendChild(actions);
-  } else {
+  if (!hasAny) {
     const msg = document.createElement('p');
     msg.className = 'detail-empty';
-    msg.textContent = hasAny
-      ? 'No workout logged.'
-      : "No workouts yet. Each day you log fills in a square, and longer sessions show brighter. Rest days stay empty, so there's no need to log them.";
-    body.appendChild(msg);
-    const actions = document.createElement('div');
-    actions.className = 'detail-actions';
-    actions.append(makeButton(isToday ? 'Log today' : 'Log this day', 'btn btn-secondary btn-sm', () => openLog(date)));
-    body.appendChild(actions);
+    msg.textContent =
+      "No workouts yet. Each square is a week, and it gets brighter as that week's minutes add up. Rest days stay empty, so there's no need to log them.";
+    wrap.appendChild(msg);
   }
-  wrap.appendChild(body);
+
+  const list = document.createElement('ul');
+  list.className = 'day-list';
+  list.setAttribute('aria-label', 'Days in this week');
+  for (const date of dates) {
+    const li = document.createElement('li');
+    const w = state.entries[date];
+    const future = date > state.today;
+    const row = document.createElement(future ? 'div' : 'button');
+    row.className = 'day-row';
+    if (row instanceof HTMLButtonElement) {
+      row.type = 'button';
+      row.dataset.date = date;
+      row.addEventListener('click', () => {
+        state.returnFocusDate = date;
+        openLog(date);
+      });
+      row.setAttribute(
+        'aria-label',
+        `${formatLong(date)}${date === state.today ? ', today' : ''}: ${w ? describeWorkout(w) + '. Edit' : 'no workout. Log'}`,
+      );
+    } else {
+      row.classList.add('is-future');
+    }
+    if (w) row.classList.add('is-logged');
+
+    const day = document.createElement('span');
+    day.className = 'day-name';
+    day.textContent = formatMedium(date);
+    if (date === state.today) {
+      const today = document.createElement('span');
+      today.className = 'chip chip-sm';
+      today.textContent = 'Today';
+      day.append(' ', today);
+    }
+
+    const value = document.createElement('span');
+    value.className = 'day-value';
+    if (w) {
+      value.append(figure(numberFmt.format(w.minutes), 'min'), figure(numberFmt.format(w.exercises), 'ex'));
+    } else {
+      value.textContent = future ? 'Upcoming' : '—';
+    }
+
+    const action = document.createElement('span');
+    action.className = 'day-action';
+    action.setAttribute('aria-hidden', 'true');
+    action.textContent = future ? '' : w ? 'Edit' : 'Log';
+
+    row.append(day, value, action);
+    li.appendChild(row);
+    list.appendChild(li);
+  }
+  wrap.appendChild(list);
   el.detail.replaceChildren(wrap);
+
+  if (focusedDate) {
+    el.detail.querySelector<HTMLElement>(`[data-date="${focusedDate}"]`)?.focus({ preventScroll: true });
+  }
 }
 
 function figure(value: string, unit: string): HTMLSpanElement {
@@ -357,15 +420,6 @@ function figure(value: string, unit: string): HTMLSpanElement {
   b.textContent = value;
   span.append(b, ` ${unit}`);
   return span;
-}
-
-function makeButton(label: string, className: string, onClick: () => void): HTMLButtonElement {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = className;
-  b.textContent = label;
-  b.addEventListener('click', onClick);
-  return b;
 }
 
 function renderBanner(): void {
@@ -391,44 +445,45 @@ function renderDataCard(): void {
 
 // ---------- Selection & keyboard ----------
 
-function select(date: DateKey, { focus = false } = {}): void {
-  state.selected = date;
+function selectWeek(monday: DateKey, { focus = false } = {}): void {
+  state.selectedWeek = monday;
   renderCells();
   renderDetail();
-  if (focus) {
-    const cell = cellByDate.get(date);
-    if (cell) {
-      cell.focus({ preventScroll: true });
-      cell.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-    }
-  }
+  if (focus) cellByWeek.get(monday)?.focus();
+}
+
+/** Selects the week containing `date`, if that week is on the heatmap. */
+function selectWeekOf(date: DateKey): void {
+  const monday = startOfWeek(date);
+  if (cellByWeek.has(monday)) selectWeek(monday);
 }
 
 el.hmGrid.addEventListener('click', (e) => {
   const cell = (e.target as HTMLElement).closest<HTMLButtonElement>('button.cell');
-  if (!cell?.dataset.date) return;
-  select(cell.dataset.date, { focus: true });
+  if (!cell?.dataset.week) return;
+  selectWeek(cell.dataset.week, { focus: true });
 });
 
 el.hmGrid.addEventListener('focusin', (e) => {
   const cell = (e.target as HTMLElement).closest<HTMLButtonElement>('button.cell');
-  if (cell?.dataset.date && cell.dataset.date !== state.selected) select(cell.dataset.date);
+  if (cell?.dataset.week && cell.dataset.week !== state.selectedWeek) selectWeek(cell.dataset.week);
 });
 
 el.hmGrid.addEventListener('keydown', (e) => {
-  if (!state.layout) return;
+  const layout = state.layout;
+  if (!layout) return;
+  const cell = (e.target as HTMLElement).closest<HTMLButtonElement>('button.cell');
+  if (!cell?.dataset.index) return;
   if (e.key === 'Enter') {
+    // Jump into this week's days.
     e.preventDefault();
-    openLog(state.selected);
+    el.detail.querySelector<HTMLElement>('button.day-row')?.focus();
     return;
   }
-  const next = moveKey(e.key, state.selected, state.layout.start, state.today, {
-    shift: e.shiftKey,
-    ctrl: e.ctrlKey || e.metaKey,
-  });
+  const next = moveWeek(e.key, Number(cell.dataset.index), { ctrl: e.ctrlKey || e.metaKey });
   if (next === null) return;
   e.preventDefault();
-  select(next, { focus: true });
+  selectWeek(layout.weeks[next]![0]!, { focus: true });
 });
 
 // ---------- Log dialog ----------
@@ -458,6 +513,7 @@ function syncFormToDate(): void {
     el.logTitle.textContent = 'Edit workout';
     el.logNotice.textContent = `${formatMedium(date)} is already logged. Saving updates that entry.`;
     el.logNotice.hidden = false;
+    el.logDelete.hidden = false;
   } else {
     if (state.formLoadedFrom) {
       // Values came from another day's entry; don't carry them over.
@@ -467,6 +523,7 @@ function syncFormToDate(): void {
     }
     el.logTitle.textContent = 'Log workout';
     el.logNotice.hidden = true;
+    el.logDelete.hidden = true;
   }
 }
 
@@ -477,6 +534,15 @@ el.fDate.addEventListener('change', () => {
 el.fMinutes.addEventListener('input', () => clearFieldError(el.fMinutes, el.eMinutes));
 el.fExercises.addEventListener('input', () => clearFieldError(el.fExercises, el.eExercises));
 el.logClose.addEventListener('click', () => closeDialog(el.dialog));
+el.logDelete.addEventListener('click', () => {
+  if (state.formLoadedFrom) void confirmDelete(state.formLoadedFrom);
+});
+// Put focus back on the day row the sheet was opened from (the list re-renders on save).
+el.dialog.addEventListener('close', () => {
+  const date = state.returnFocusDate;
+  state.returnFocusDate = null;
+  if (date) el.detail.querySelector<HTMLElement>(`[data-date="${date}"]`)?.focus({ preventScroll: true });
+});
 // Tap on the backdrop closes the sheet.
 el.dialog.addEventListener('click', (e) => {
   if (e.target === el.dialog) closeDialog(el.dialog);
@@ -538,21 +604,10 @@ el.form.addEventListener('submit', (e) => {
     return;
   }
   closeDialog(el.dialog);
-  select(date);
-  scrollCellIntoView(date);
+  selectWeekOf(date);
   popCell(date);
   toast(`${wasLogged ? 'Updated' : 'Saved'} ${formatMedium(date)}.`);
 });
-
-function scrollCellIntoView(date: DateKey): void {
-  const cell = cellByDate.get(date);
-  if (!cell) return;
-  const sc = el.hmScroll;
-  const left = cell.offsetLeft;
-  if (left < sc.scrollLeft || left > sc.scrollLeft + sc.clientWidth - cell.offsetWidth) {
-    sc.scrollLeft = left - sc.clientWidth / 2;
-  }
-}
 
 el.logBtn.addEventListener('click', () => openLog(state.today));
 
@@ -599,7 +654,8 @@ async function confirmDelete(date: DateKey): Promise<void> {
     toast(res.error, true);
     return;
   }
-  select(date, { focus: !!cellByDate.get(date) });
+  closeDialog(el.dialog);
+  selectWeekOf(date);
   toast(`Deleted ${formatMedium(date)}.`);
 }
 
@@ -698,9 +754,9 @@ function toast(message: string, isError = false): void {
 function refreshToday(): void {
   const now = todayKey();
   if (now === state.today) return;
-  const followToday = state.selected === state.today;
+  const followToday = state.selectedWeek === startOfWeek(state.today);
   state.today = now;
-  if (followToday) state.selected = now;
+  if (followToday) state.selectedWeek = startOfWeek(now);
   buildGrid();
   renderAll();
 }

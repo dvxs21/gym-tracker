@@ -77,7 +77,8 @@ tests/e2e/            Playwright tests (phone + desktop)
 
 ## Heatmap
 
-- 52 week columns, Monday at the top, ending with the current week. Future days are blank and can't be selected.
-- Shading by minutes: none, 1–29, 30–59, 60–89, 90+ (`LEVEL_THRESHOLDS` in `src/model.ts`).
-- Today has an inner ring; the selected day has an outer ring.
-- Keyboard: Tab enters the grid once. Arrow Up/Down move a day, Left/Right a week, Page Up/Down four weeks, Home/End the start/end of the week, Ctrl+Home/End the first day/today. Enter logs or edits the selected day.
+- One square per week: the last 52 Monday-start weeks in 4 rows of 13, oldest at top-left, the current week at bottom-right. Fits a phone screen without sideways scrolling.
+- Shading by total minutes that week: none, 1–89, 90–179, 180–269, 270+ (`WEEK_THRESHOLDS` in `src/model.ts`). The current week fills in as you log.
+- The current week has an inner ring; the selected week has an outer ring.
+- Selecting a week shows its totals and its 7 days. Tap a day to log it, or to edit or delete it.
+- Keyboard: Tab enters the grid once. Arrow Left/Right move a week, Up/Down a row (13 weeks), Home/End the start/end of the row, Ctrl+Home/End the oldest week/this week. Enter moves into the selected week's days.

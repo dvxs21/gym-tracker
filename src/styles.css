@@ -16,8 +16,7 @@
   --l3: #c9307e;
   --l4: #ff3d9a;
 
-  --cell: 18px;
-  --gap: 4px;
+  --gap: 5px;
   --radius-card: 22px;
   --pad: 16px;
   --kb-offset: 0px;
@@ -32,8 +31,7 @@
 
 @media (min-width: 640px) {
   :root {
-    --cell: 13px;
-    --gap: 4px;
+    --gap: 8px;
     --pad: 24px;
   }
 }
@@ -345,45 +343,20 @@ h2 {
   gap: 16px;
 }
 
-.hm {
-  display: flex;
-  gap: 10px;
-  min-width: 0;
-}
-
-.hm-days {
-  flex: none;
-  display: grid;
-  grid-template-rows: 16px repeat(7, var(--cell));
-  row-gap: var(--gap);
-  color: var(--muted);
-  font-size: 0.6875rem;
-  line-height: var(--cell);
-}
-.hm-days::before {
-  content: '';
-}
-
-.hm-scroll {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--line) transparent;
-  /* Room for the outer selection ring so it isn't clipped. */
-  padding: 4px;
-  margin: -4px;
-}
-
 .hm-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* One row = 13 consecutive weeks. Squares stretch to fill the width, capped on big screens. */
+.hm-row {
   display: grid;
-  grid-template-columns: repeat(52, var(--cell));
-  grid-template-rows: 16px repeat(7, var(--cell));
-  gap: var(--gap);
-  width: max-content;
-  padding: 0 4px 0 0;
+  grid-template-columns: repeat(13, minmax(0, 1fr));
+  grid-template-rows: 16px auto;
+  column-gap: var(--gap);
+  row-gap: 4px;
+  max-width: 640px;
 }
 
 .hm-month {
@@ -396,11 +369,12 @@ h2 {
 }
 
 .cell {
-  width: var(--cell);
-  height: var(--cell);
+  grid-row: 2;
+  width: 100%;
+  aspect-ratio: 1;
   padding: 0;
   border: 0;
-  border-radius: 4px;
+  border-radius: 24%;
   background: var(--l0);
   cursor: pointer;
   transition: background-color 350ms ease, transform 120ms ease;
@@ -416,18 +390,12 @@ h2 {
     transform: scale(1);
   }
   35% {
-    transform: scale(1.45);
+    transform: scale(1.25);
   }
   100% {
     transform: scale(1);
   }
 }
-@media (min-width: 640px) {
-  .cell {
-    border-radius: 3px;
-  }
-}
-
 .cell.l0,
 .swatch.l0 {
   background: var(--l0);
@@ -483,6 +451,9 @@ h2 {
   color: var(--muted);
   font-size: 0.75rem;
 }
+.legend-title {
+  font-weight: 600;
+}
 .legend-scale {
   display: inline-flex;
   flex-wrap: wrap;
@@ -514,7 +485,38 @@ h2 {
 .day-detail {
   border-top: 1px solid var(--line);
   padding-top: 16px;
-  min-height: 92px;
+}
+
+/* Desktop: weeks on the left, the selected week's days on the right. */
+@media (min-width: 900px) {
+  .heatmap-card {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 340px;
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas:
+      'head head'
+      'grid detail'
+      'legend detail'
+      '. detail';
+    align-items: start;
+    column-gap: 32px;
+  }
+  .heatmap-card > .card-head {
+    grid-area: head;
+  }
+  .heatmap-card > .hm-grid {
+    grid-area: grid;
+  }
+  .heatmap-card > .legend {
+    grid-area: legend;
+  }
+  .day-detail {
+    grid-area: detail;
+    border-top: 0;
+    border-left: 1px solid var(--line);
+    padding: 0 0 0 28px;
+    align-self: stretch;
+  }
 }
 
 .detail-inner {
@@ -555,7 +557,8 @@ h2 {
 
 .detail-figures {
   display: flex;
-  gap: 18px;
+  flex-wrap: wrap;
+  gap: 4px 18px;
   color: var(--muted);
   font-size: 0.9375rem;
 }
@@ -572,9 +575,83 @@ h2 {
   max-width: 52ch;
 }
 
-.detail-actions {
+.chip-sm {
+  font-size: 0.6875rem;
+  padding: 1px 6px;
+  margin-left: 4px;
+  vertical-align: 1px;
+}
+
+.day-list {
+  list-style: none;
+  margin: 4px -12px 0;
+  padding: 0;
   display: flex;
-  gap: 10px;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.day-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) 36px;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  text-align: left;
+  font-size: 0.9375rem;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+button.day-row:hover {
+  background: var(--card-raised);
+}
+button.day-row:active {
+  background: #222d47;
+}
+.day-row:focus-visible {
+  outline-offset: -2px;
+}
+.day-row.is-future {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: default;
+}
+.day-name {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.day-value {
+  justify-self: end;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  gap: 12px;
+}
+.day-value > span {
+  white-space: nowrap;
+}
+@media (max-width: 359px) {
+  .day-row .chip-sm {
+    display: none;
+  }
+}
+.day-value b {
+  color: var(--text);
+  font-weight: 700;
+}
+.day-action {
+  justify-self: end;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 650;
+}
+.day-row.is-logged .day-action {
+  color: var(--pink);
 }
 
 /* ---------- Data card ---------- */

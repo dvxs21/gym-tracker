@@ -70,6 +70,7 @@ const mediumFmt = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
 });
+const rangeFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const monthShortFmt = new Intl.DateTimeFormat(undefined, { month: 'short' });
 const monthLongFmt = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
 
@@ -77,3 +78,7 @@ export const formatLong = (key: DateKey): string => longFmt.format(parseDateKey(
 export const formatMedium = (key: DateKey): string => mediumFmt.format(parseDateKey(key));
 export const formatMonthShort = (key: DateKey): string => monthShortFmt.format(parseDateKey(key));
 export const formatMonthLong = (key: DateKey): string => monthLongFmt.format(parseDateKey(key));
+
+/** "Dec 7 – 13, 2026" (locale-aware). */
+export const formatRange = (from: DateKey, to: DateKey): string =>
+  rangeFmt.formatRange(parseDateKey(from), parseDateKey(to));
