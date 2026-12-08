@@ -111,6 +111,85 @@ function commit(next: Entries, { force = false } = {}): { ok: true } | { ok: fal
   return { ok: true };
 }
 
+// ---------- Motion ----------
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+/** Plays the closing animation, then actually closes the dialog. */
+function closeDialog(d: HTMLDialogElement): void {
+  if (!d.open || d.classList.contains('is-closing')) return;
+  if (reducedMotion.matches) {
+    d.close();
+    return;
+  }
+  d.classList.add('is-closing');
+  let done = false;
+  const finish = () => {
+    if (done) return;
+    done = true;
+    d.removeEventListener('animationend', onEnd);
+    d.classList.remove('is-closing');
+    d.close();
+  };
+  const onEnd = (e: AnimationEvent) => {
+    if (e.target === d && !e.pseudoElement) finish();
+  };
+  d.addEventListener('animationend', onEnd);
+  window.setTimeout(finish, 400); // in case animationend never fires
+}
+
+function openDialog(d: HTMLDialogElement): void {
+  if (d.open) {
+    // Still animating out from a previous close: finish it now.
+    d.classList.remove('is-closing');
+    d.close();
+  }
+  d.showModal();
+}
+
+for (const d of [el.dialog, el.confirm]) {
+  // Esc: animate out instead of vanishing.
+  d.addEventListener('cancel', (e) => {
+    e.preventDefault();
+    closeDialog(d);
+  });
+}
+
+const statShown = new WeakMap<HTMLElement, number>();
+const statFrames = new WeakMap<HTMLElement, number>();
+
+/** Counts a stat from its current value to the new one. */
+function animateNumber(node: HTMLElement, to: number): void {
+  const from = statShown.get(node);
+  statShown.set(node, to);
+  cancelAnimationFrame(statFrames.get(node) ?? 0);
+  if (from === undefined || from === to || reducedMotion.matches) {
+    node.textContent = numberFmt.format(to);
+    return;
+  }
+  const duration = 550;
+  const start = performance.now();
+  const tick = (now: number) => {
+    const t = Math.min(1, (now - start) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    node.textContent = numberFmt.format(Math.round(from + (to - from) * eased));
+    if (t < 1) statFrames.set(node, requestAnimationFrame(tick));
+  };
+  statFrames.set(node, requestAnimationFrame(tick));
+  node.classList.remove('is-bumped');
+  void node.offsetWidth; // restart the CSS bump
+  node.classList.add('is-bumped');
+}
+
+function popCell(date: DateKey): void {
+  const cell = cellByDate.get(date);
+  if (!cell || reducedMotion.matches) return;
+  cell.classList.remove('is-popping');
+  void cell.offsetWidth;
+  cell.classList.add('is-popping');
+  cell.addEventListener('animationend', () => cell.classList.remove('is-popping'), { once: true });
+}
+
 // ---------- Rendering ----------
 
 const numberFmt = new Intl.NumberFormat();
@@ -139,9 +218,9 @@ function renderHeader(): void {
 
 function renderStats(): void {
   const t = monthTotals(state.entries, state.today);
-  el.statDays.textContent = numberFmt.format(t.days);
-  el.statMinutes.textContent = numberFmt.format(t.minutes);
-  el.statExercises.textContent = numberFmt.format(t.exercises);
+  animateNumber(el.statDays, t.days);
+  animateNumber(el.statMinutes, t.minutes);
+  animateNumber(el.statExercises, t.exercises);
 }
 
 function buildGrid(): void {
@@ -363,7 +442,7 @@ function openLog(date: DateKey = state.today): void {
   el.fExercises.value = '';
   state.formLoadedFrom = null;
   syncFormToDate();
-  el.dialog.showModal();
+  openDialog(el.dialog);
   el.fMinutes.focus();
   if (el.fMinutes.value) el.fMinutes.select();
 }
@@ -397,10 +476,10 @@ el.fDate.addEventListener('change', () => {
 });
 el.fMinutes.addEventListener('input', () => clearFieldError(el.fMinutes, el.eMinutes));
 el.fExercises.addEventListener('input', () => clearFieldError(el.fExercises, el.eExercises));
-el.logClose.addEventListener('click', () => el.dialog.close());
+el.logClose.addEventListener('click', () => closeDialog(el.dialog));
 // Tap on the backdrop closes the sheet.
 el.dialog.addEventListener('click', (e) => {
-  if (e.target === el.dialog) el.dialog.close();
+  if (e.target === el.dialog) closeDialog(el.dialog);
 });
 
 function setFieldError(input: HTMLInputElement, msgEl: HTMLElement, msg: string): void {
@@ -458,9 +537,10 @@ el.form.addEventListener('submit', (e) => {
     el.logError.hidden = false;
     return;
   }
-  el.dialog.close();
+  closeDialog(el.dialog);
   select(date);
   scrollCellIntoView(date);
+  popCell(date);
   toast(`${wasLogged ? 'Updated' : 'Saved'} ${formatMedium(date)}.`);
 });
 
@@ -488,7 +568,7 @@ function confirmAction(opts: { title: string; body: string; ok: string; danger?:
       el.confirmOk.removeEventListener('click', onOk);
       el.confirmCancel.removeEventListener('click', onCancel);
       el.confirm.removeEventListener('close', onClose);
-      if (el.confirm.open) el.confirm.close();
+      closeDialog(el.confirm);
       resolve(value);
     };
     const onOk = () => finish(true);
@@ -497,7 +577,7 @@ function confirmAction(opts: { title: string; body: string; ok: string; danger?:
     el.confirmOk.addEventListener('click', onOk);
     el.confirmCancel.addEventListener('click', onCancel);
     el.confirm.addEventListener('close', onClose);
-    el.confirm.showModal();
+    openDialog(el.confirm);
     // Safe default: focus Cancel for destructive prompts.
     el.confirmCancel.focus();
   });
@@ -597,9 +677,20 @@ function toast(message: string, isError = false): void {
   el.toast.textContent = message;
   el.toast.classList.toggle('is-error', isError);
   el.toast.setAttribute('role', isError ? 'alert' : 'status');
+  el.toast.classList.remove('is-leaving');
   el.toast.hidden = false;
   window.clearTimeout(toastTimer);
-  toastTimer = window.setTimeout(() => (el.toast.hidden = true), isError ? 7000 : 3000);
+  toastTimer = window.setTimeout(() => {
+    if (reducedMotion.matches) {
+      el.toast.hidden = true;
+      return;
+    }
+    el.toast.classList.add('is-leaving');
+    toastTimer = window.setTimeout(() => {
+      el.toast.hidden = true;
+      el.toast.classList.remove('is-leaving');
+    }, 220);
+  }, isError ? 7000 : 3000);
 }
 
 // ---------- Day rollover, other tabs, mobile keyboard ----------
@@ -644,6 +735,17 @@ if (window.visualViewport) {
   vv.addEventListener('resize', update);
   vv.addEventListener('scroll', update);
 }
+
+// Zoom is disabled. The viewport meta covers most browsers; iOS Safari ignores
+// it for pinch, so block its gesture events and multi-touch moves directly.
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    if (e.touches.length > 1) e.preventDefault();
+  },
+  { passive: false },
+);
 
 // ---------- Boot ----------
 

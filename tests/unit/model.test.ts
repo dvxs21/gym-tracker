@@ -20,7 +20,7 @@ describe('field parsing', () => {
 
 describe('levels', () => {
   it('buckets minutes into the five ranges', () => {
-    expect([undefined, 1, 30, 31, 60, 61, 90, 91, 300].map(levelFor)).toEqual([0, 1, 1, 2, 2, 3, 3, 4, 4]);
+    expect([undefined, 0, 1, 29, 30, 59, 60, 89, 90, 300].map(levelFor)).toEqual([0, 0, 1, 1, 2, 2, 3, 3, 4, 4]);
   });
 });
 

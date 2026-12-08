@@ -21,6 +21,8 @@
   --radius-card: 22px;
   --pad: 16px;
   --kb-offset: 0px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
 
   color-scheme: dark;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', system-ui, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -40,6 +42,10 @@
 *::before,
 *::after {
   box-sizing: border-box;
+}
+
+html {
+  touch-action: manipulation; /* no double-tap zoom */
 }
 
 html,
@@ -397,6 +403,24 @@ h2 {
   border-radius: 4px;
   background: var(--l0);
   cursor: pointer;
+  transition: background-color 350ms ease, transform 120ms ease;
+}
+.cell:not(.is-future):active {
+  transform: scale(0.88);
+}
+.cell.is-popping {
+  animation: cell-pop 520ms var(--ease-out);
+}
+@keyframes cell-pop {
+  0% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.45);
+  }
+  100% {
+    transform: scale(1);
+  }
 }
 @media (min-width: 640px) {
   .cell {
@@ -587,16 +611,42 @@ dialog.sheet {
 dialog.sheet::backdrop {
   background: rgba(3, 4, 8, 0.66);
 }
+
+/* Phone: the sheet glides up from the bottom edge with an iOS-like curve. */
 dialog.sheet[open] {
-  animation: sheet-in 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: sheet-up 420ms var(--ease-sheet);
 }
-@keyframes sheet-in {
+dialog.sheet[open]::backdrop {
+  animation: fade-in 300ms ease-out;
+}
+dialog.sheet.is-closing {
+  animation: sheet-down 260ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+dialog.sheet.is-closing::backdrop {
+  animation: fade-out 260ms ease-in forwards;
+}
+@keyframes sheet-up {
   from {
-    transform: translateY(24px);
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-down {
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes fade-out {
+  to {
     opacity: 0;
   }
 }
 
+/* Desktop: a compact dialog that rises and scales in. */
 @media (min-width: 640px) {
   dialog.sheet {
     width: 400px;
@@ -605,22 +655,22 @@ dialog.sheet[open] {
     border-radius: 22px;
   }
   dialog.sheet[open] {
-    animation-name: dialog-in;
+    animation: dialog-in 320ms var(--ease-out);
+  }
+  dialog.sheet.is-closing {
+    animation: dialog-out 180ms ease-in forwards;
   }
   @keyframes dialog-in {
     from {
-      transform: scale(0.97);
+      transform: translateY(12px) scale(0.96);
       opacity: 0;
     }
   }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  dialog.sheet[open] {
-    animation: none;
-  }
-  .btn {
-    transition: none;
+  @keyframes dialog-out {
+    to {
+      transform: translateY(6px) scale(0.98);
+      opacity: 0;
+    }
   }
 }
 
@@ -729,7 +779,8 @@ dialog.confirm[open] {
   position: fixed;
   left: 50%;
   bottom: max(20px, env(safe-area-inset-bottom));
-  transform: translateX(-50%);
+  translate: -50% 0;
+  animation: toast-in 320ms var(--ease-out);
   max-width: min(92vw, 520px);
   width: max-content;
   padding: 12px 18px;
@@ -748,4 +799,91 @@ dialog.confirm[open] {
 }
 .toast[hidden] {
   display: none;
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(16px) scale(0.96);
+    opacity: 0;
+  }
+}
+.toast.is-leaving {
+  animation: toast-out 220ms ease-in forwards;
+}
+@keyframes toast-out {
+  to {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+
+/* ---------- Motion ---------- */
+
+/* Stats bump while they count to a new value. */
+.stat-value.is-bumped {
+  animation: stat-bump 450ms var(--ease-out);
+}
+@keyframes stat-bump {
+  30% {
+    transform: scale(1.08);
+    color: var(--pink);
+  }
+}
+
+/* Primary button: springy press, plus icon turns as the sheet opens. */
+.btn-log {
+  transition: background-color 120ms ease, transform 180ms var(--ease-out);
+}
+.btn-log svg {
+  transition: transform 380ms var(--ease-out);
+}
+.btn-log:active {
+  transform: scale(0.95);
+}
+body:has(#log-dialog[open]:not(.is-closing)) .btn-log svg {
+  transform: rotate(90deg);
+}
+
+/* Day details fade in when the selection changes. */
+.detail-inner {
+  animation: fade-up 220ms var(--ease-out);
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* First load: cards rise in, one after another. */
+.topbar,
+.section,
+.heatmap-card,
+.data-card {
+  animation: fade-up-lg 600ms var(--ease-out) backwards;
+}
+.section {
+  animation-delay: 60ms;
+}
+.heatmap-card {
+  animation-delay: 120ms;
+}
+.data-card {
+  animation-delay: 180ms;
+}
+@keyframes fade-up-lg {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  dialog.sheet::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
 }

@@ -65,11 +65,13 @@ export function monthTotals(entries: Entries, today: DateKey): MonthTotals {
   return totals;
 }
 
-/** 0 = nothing logged, 1 = 1–30, 2 = 31–60, 3 = 61–90, 4 = 91+ minutes. */
+/** Lower bounds (minutes) for shades 1–4: 1–29, 30–59, 60–89, 90+. */
+export const LEVEL_THRESHOLDS = [1, 30, 60, 90] as const;
+
 export function levelFor(minutes: number | undefined): 0 | 1 | 2 | 3 | 4 {
-  if (!minutes || minutes < 1) return 0;
-  if (minutes <= 30) return 1;
-  if (minutes <= 60) return 2;
-  if (minutes <= 90) return 3;
+  if (!minutes || minutes < LEVEL_THRESHOLDS[0]) return 0;
+  if (minutes < LEVEL_THRESHOLDS[1]) return 1;
+  if (minutes < LEVEL_THRESHOLDS[2]) return 2;
+  if (minutes < LEVEL_THRESHOLDS[3]) return 3;
   return 4;
 }
