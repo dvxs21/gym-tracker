@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
+    <meta name="theme-color" content="#08090D" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="description" content="A private, on-device gym consistency tracker." />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Gym Tracker</title>
+  </head>
+  <body>
+    <div class="app">
+      <header class="topbar">
+        <div class="titles">
+          <p class="eyebrow" id="today-label"></p>
+          <h1>Gym Tracker</h1>
+        </div>
+        <button type="button" class="btn btn-primary btn-log" id="log-btn">
+          <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
+          Log workout
+        </button>
+      </header>
+
+      <div class="banner" id="banner" role="alert" hidden>
+        <p id="banner-text"></p>
+        <div class="banner-actions" id="banner-actions" hidden>
+          <button type="button" class="btn btn-secondary btn-sm" id="banner-reset">Reset saved data</button>
+        </div>
+      </div>
+
+      <main>
+        <section class="section" aria-labelledby="month-title">
+          <div class="section-head">
+            <h2 id="month-title">This month</h2>
+            <span class="section-meta" id="month-name"></span>
+          </div>
+          <div class="card stats" id="stats">
+            <div class="stat">
+              <span class="stat-value" id="stat-days">0</span>
+              <span class="stat-label">Gym days</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" id="stat-minutes">0</span>
+              <span class="stat-label">Minutes</span>
+            </div>
+            <div class="stat">
+              <span class="stat-value" id="stat-exercises">0</span>
+              <span class="stat-label">Exercises</span>
+            </div>
+          </div>
+        </section>
+
+        <section class="card heatmap-card" aria-labelledby="hm-title">
+          <div class="card-head">
+            <h2 id="hm-title">Last 52 weeks</h2>
+            <span class="section-meta" id="year-days"></span>
+          </div>
+
+          <div class="hm">
+            <div class="hm-days" aria-hidden="true">
+              <span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span><span>Sun</span>
+            </div>
+            <div class="hm-scroll" id="hm-scroll">
+              <div class="hm-grid" id="hm-grid" role="group" aria-labelledby="hm-title" aria-describedby="hm-help"></div>
+            </div>
+          </div>
+          <p id="hm-help" class="sr-only">
+            Each square is one day. Arrow keys move by day and week, Page Up and Page Down by four weeks,
+            Home and End to the start or end of the week. Press Enter to log or edit the selected day.
+          </p>
+
+          <div class="legend">
+            <span class="legend-scale" role="list" aria-label="Legend: minutes trained per day">
+              <span class="legend-item" role="listitem"><i class="swatch l0"></i>None</span>
+              <span class="legend-item" role="listitem"><i class="swatch l1"></i>1–30</span>
+              <span class="legend-item" role="listitem"><i class="swatch l2"></i>31–60</span>
+              <span class="legend-item" role="listitem"><i class="swatch l3"></i>61–90</span>
+              <span class="legend-item" role="listitem"><i class="swatch l4"></i>91+ min</span>
+            </span>
+            <span class="legend-item legend-today"><i class="swatch l0 is-today"></i>Today</span>
+          </div>
+
+          <div class="day-detail" id="day-detail" aria-live="polite"></div>
+        </section>
+
+        <section class="card data-card" aria-labelledby="data-title">
+          <h2 id="data-title">Your data</h2>
+          <p class="muted">
+            Workouts are saved only in this browser on this device. Nothing is uploaded, and there is no sync
+            between devices. Clearing site data or browsing privately can erase them, so export a backup now and then.
+            A copy running on localhost and the published site keep separate data; use export and import to move entries.
+          </p>
+          <p class="muted small" id="entry-count"></p>
+          <div class="data-actions">
+            <button type="button" class="btn btn-secondary" id="export-btn">Export JSON</button>
+            <button type="button" class="btn btn-secondary" id="import-btn">Import JSON</button>
+            <input type="file" id="import-file" accept="application/json,.json" hidden />
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <dialog class="sheet" id="log-dialog" aria-labelledby="log-title">
+      <form id="log-form" novalidate>
+        <div class="sheet-head">
+          <h2 id="log-title">Log workout</h2>
+          <button type="button" class="icon-btn" id="log-close" aria-label="Close">
+            <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>
+          </button>
+        </div>
+        <p class="notice" id="log-notice" hidden></p>
+
+        <div class="field">
+          <label for="f-date">Date</label>
+          <input type="date" id="f-date" name="date" required />
+          <p class="field-error" id="e-date" hidden></p>
+        </div>
+        <div class="field-row">
+          <div class="field">
+            <label for="f-minutes">Minutes</label>
+            <input type="text" id="f-minutes" name="minutes" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="next" aria-describedby="e-minutes" required />
+            <p class="field-error" id="e-minutes" hidden></p>
+          </div>
+          <div class="field">
+            <label for="f-exercises">Exercises</label>
+            <input type="text" id="f-exercises" name="exercises" inputmode="numeric" pattern="[0-9]*" autocomplete="off" enterkeyhint="done" aria-describedby="e-exercises e-exercises-hint" required />
+            <p class="field-hint" id="e-exercises-hint">0 is fine for cardio</p>
+            <p class="field-error" id="e-exercises" hidden></p>
+          </div>
+        </div>
+        <p class="form-error" id="log-error" role="alert" hidden></p>
+        <button type="submit" class="btn btn-primary btn-block" id="log-save">Save</button>
+      </form>
+    </dialog>
+
+    <dialog class="sheet confirm" id="confirm-dialog" aria-labelledby="confirm-title" aria-describedby="confirm-body">
+      <h2 id="confirm-title"></h2>
+      <p class="muted" id="confirm-body"></p>
+      <div class="confirm-actions">
+        <button type="button" class="btn btn-secondary" id="confirm-cancel">Cancel</button>
+        <button type="button" class="btn btn-danger" id="confirm-ok">Delete</button>
+      </div>
+    </dialog>
+
+    <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

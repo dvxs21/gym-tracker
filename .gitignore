@@ -1,0 +1,10 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+
+# Personal workout backups must never be committed.
+gym-tracker-backup-*.json
+backups/
