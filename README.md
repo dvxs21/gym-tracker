@@ -9,7 +9,7 @@ A private, single-page gym consistency tracker. It records two numbers per day, 
 ## Your data: read this
 
 - Data lives **only in the browser on the device you used**. There is no sync between devices or browsers.
-- Clearing site data, using private browsing, or some browser cleanup tools can **erase it**. Export a backup regularly (**Your data → Export JSON**).
+- Clearing site data, using private browsing, or some browser cleanup tools can **erase it**. Export a backup regularly (**Export** at the bottom of the page).
 - `localhost` and the published GitHub Pages site are different origins and keep **separate** storage. Use Export on one and Import on the other to move entries.
 - Import validates the whole file first. If anything is wrong (bad JSON, invalid date, future date, non-whole numbers, duplicate days), nothing changes. A valid import **replaces** all entries, after a confirmation.
 - Backups are named `gym-tracker-backup-YYYY-MM-DD.json` and are git-ignored. Don't commit them. The deploy artifact contains only the built `dist/` folder, never workout data.
@@ -80,5 +80,5 @@ tests/e2e/            Playwright tests (phone + desktop)
 - One square per week: the last 52 Monday-start weeks in 4 rows of 13, oldest at top-left, the current week at bottom-right. Fits a phone screen without sideways scrolling.
 - Shading by total minutes that week: none, 1–89, 90–179, 180–269, 270+ (`WEEK_THRESHOLDS` in `src/model.ts`). The current week fills in as you log.
 - The current week has an inner ring; the selected week has an outer ring.
-- Selecting a week shows its totals and its 7 days. Tap a day to log it, or to edit or delete it.
+- Selecting a week shows its totals and a row of 7 day circles (logged days show their minutes). Tap a day to log it, or to edit or delete it.
 - Keyboard: Tab enters the grid once. Arrow Left/Right move a week, Up/Down a row (13 weeks), Home/End the start/end of the row, Ctrl+Home/End the oldest week/this week. Enter moves into the selected week's days.

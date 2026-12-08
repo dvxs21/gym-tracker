@@ -4,8 +4,9 @@ import {
   addDays,
   formatLong,
   formatMedium,
-  formatMonthLong,
   formatRange,
+  formatRangeShort,
+  formatWeekdayNarrow,
   isValidDateKey,
   parseDateKey,
   startOfWeek,
@@ -33,17 +34,14 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string): T => {
 };
 
 const el = {
-  todayLabel: $('today-label'),
   logBtn: $<HTMLButtonElement>('log-btn'),
   banner: $('banner'),
   bannerText: $('banner-text'),
   bannerActions: $('banner-actions'),
   bannerReset: $<HTMLButtonElement>('banner-reset'),
-  monthName: $('month-name'),
   statDays: $('stat-days'),
   statMinutes: $('stat-minutes'),
   statExercises: $('stat-exercises'),
-  yearDays: $('year-days'),
   hmGrid: $('hm-grid'),
   detail: $('day-detail'),
   entryCount: $('entry-count'),
@@ -218,17 +216,11 @@ function describeWorkout(w: Workout): string {
 }
 
 function renderAll(): void {
-  renderHeader();
   renderStats();
   renderCells();
   renderDetail();
   renderBanner();
   renderDataCard();
-}
-
-function renderHeader(): void {
-  el.todayLabel.textContent = formatLong(state.today).replace(/,? \d{4}$/, '');
-  el.monthName.textContent = formatMonthLong(state.today);
 }
 
 function renderStats(): void {
@@ -291,13 +283,11 @@ function describeTotals(t: Totals): string {
 function renderCells(): void {
   const layout = state.layout;
   if (!layout) return;
-  let yearDays = 0;
   for (const week of layout.weeks) {
     const monday = week[0]!;
     const btn = cellByWeek.get(monday);
     if (!btn) continue;
     const t = totalsFor(state.entries, week);
-    yearDays += t.days;
     btn.classList.remove('l0', 'l1', 'l2', 'l3', 'l4');
     btn.classList.add(`l${weekLevelFor(t.minutes)}`);
     const selected = monday === state.selectedWeek;
@@ -306,7 +296,6 @@ function renderCells(): void {
     const thisWeek = monday === layout.lastWeekStart ? ', this week' : '';
     btn.setAttribute('aria-label', `Week of ${formatRange(monday, week[6]!)}${thisWeek}: ${describeTotals(t)}`);
   }
-  el.yearDays.textContent = plural(yearDays, 'gym day', 'gym days');
 }
 
 function renderDetail(): void {
@@ -324,102 +313,65 @@ function renderDetail(): void {
   wrap.className = 'detail-inner';
 
   const head = document.createElement('div');
-  head.className = 'detail-head';
+  head.className = 'week-head';
   const title = document.createElement('p');
-  title.className = 'detail-date';
-  title.textContent = formatRange(monday, dates[6]!);
-  head.appendChild(title);
-  if (isThisWeek) {
-    const chip = document.createElement('span');
-    chip.className = 'chip';
-    chip.textContent = 'This week';
-    head.appendChild(chip);
-  }
+  title.className = 'week-title';
+  title.textContent = isThisWeek ? 'This week' : formatRangeShort(monday, dates[6]!);
+  const summary = document.createElement('p');
+  summary.className = 'week-summary';
+  summary.textContent = t.days
+    ? `${plural(t.minutes, 'min', 'min')} · ${plural(t.days, 'day', 'days')} · ${plural(t.exercises, 'exercise', 'exercises')}`
+    : 'No workouts';
+  head.append(title, summary);
   wrap.appendChild(head);
 
-  const figures = document.createElement('p');
-  figures.className = 'detail-figures';
-  figures.append(
-    figure(numberFmt.format(t.minutes), 'min'),
-    figure(numberFmt.format(t.days), t.days === 1 ? 'gym day' : 'gym days'),
-    figure(numberFmt.format(t.exercises), t.exercises === 1 ? 'exercise' : 'exercises'),
-  );
-  wrap.appendChild(figures);
-
-  if (!hasAny) {
-    const msg = document.createElement('p');
-    msg.className = 'detail-empty';
-    msg.textContent =
-      "No workouts yet. Each square is a week, and it gets brighter as that week's minutes add up. Rest days stay empty, so there's no need to log them.";
-    wrap.appendChild(msg);
-  }
-
-  const list = document.createElement('ul');
-  list.className = 'day-list';
-  list.setAttribute('aria-label', 'Days in this week');
+  const days = document.createElement('div');
+  days.className = 'week-days';
   for (const date of dates) {
-    const li = document.createElement('li');
     const w = state.entries[date];
     const future = date > state.today;
-    const row = document.createElement(future ? 'div' : 'button');
-    row.className = 'day-row';
-    if (row instanceof HTMLButtonElement) {
-      row.type = 'button';
-      row.dataset.date = date;
-      row.addEventListener('click', () => {
+    const item = document.createElement(future ? 'span' : 'button');
+    item.className = 'day';
+    item.dataset.date = date;
+    if (w) item.classList.add('is-logged');
+    if (date === state.today) item.classList.add('is-today');
+    if (future) {
+      item.classList.add('is-future');
+      item.setAttribute('aria-hidden', 'true');
+    } else if (item instanceof HTMLButtonElement) {
+      item.type = 'button';
+      item.addEventListener('click', () => {
         state.returnFocusDate = date;
         openLog(date);
       });
-      row.setAttribute(
+      item.setAttribute(
         'aria-label',
         `${formatLong(date)}${date === state.today ? ', today' : ''}: ${w ? describeWorkout(w) + '. Edit' : 'no workout. Log'}`,
       );
-    } else {
-      row.classList.add('is-future');
     }
-    if (w) row.classList.add('is-logged');
-
-    const day = document.createElement('span');
-    day.className = 'day-name';
-    day.textContent = formatMedium(date);
-    if (date === state.today) {
-      const today = document.createElement('span');
-      today.className = 'chip chip-sm';
-      today.textContent = 'Today';
-      day.append(' ', today);
-    }
-
-    const value = document.createElement('span');
-    value.className = 'day-value';
-    if (w) {
-      value.append(figure(numberFmt.format(w.minutes), 'min'), figure(numberFmt.format(w.exercises), 'ex'));
-    } else {
-      value.textContent = future ? 'Upcoming' : '—';
-    }
-
-    const action = document.createElement('span');
-    action.className = 'day-action';
-    action.setAttribute('aria-hidden', 'true');
-    action.textContent = future ? '' : w ? 'Edit' : 'Log';
-
-    row.append(day, value, action);
-    li.appendChild(row);
-    list.appendChild(li);
+    const letter = document.createElement('span');
+    letter.className = 'day-letter';
+    letter.textContent = formatWeekdayNarrow(date);
+    const dot = document.createElement('span');
+    dot.className = 'day-dot';
+    dot.textContent = w ? String(w.minutes) : '';
+    item.append(letter, dot);
+    days.appendChild(item);
   }
-  wrap.appendChild(list);
+  wrap.appendChild(days);
+
+  if (!hasAny) {
+    const hint = document.createElement('p');
+    hint.className = 'week-hint';
+    hint.textContent = 'Tap a day to log it. Rest days stay empty.';
+    wrap.appendChild(hint);
+  }
+
   el.detail.replaceChildren(wrap);
 
   if (focusedDate) {
     el.detail.querySelector<HTMLElement>(`[data-date="${focusedDate}"]`)?.focus({ preventScroll: true });
   }
-}
-
-function figure(value: string, unit: string): HTMLSpanElement {
-  const span = document.createElement('span');
-  const b = document.createElement('b');
-  b.textContent = value;
-  span.append(b, ` ${unit}`);
-  return span;
 }
 
 function renderBanner(): void {
@@ -439,7 +391,7 @@ function renderBanner(): void {
 
 function renderDataCard(): void {
   const n = Object.keys(state.entries).length;
-  el.entryCount.textContent = n ? `${plural(n, 'workout', 'workouts')} saved in this browser.` : 'No workouts saved yet.';
+  el.entryCount.textContent = n ? `${plural(n, 'workout', 'workouts')} ·` : '';
   el.exportBtn.disabled = n === 0;
 }
 
@@ -477,7 +429,7 @@ el.hmGrid.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') {
     // Jump into this week's days.
     e.preventDefault();
-    el.detail.querySelector<HTMLElement>('button.day-row')?.focus();
+    el.detail.querySelector<HTMLElement>('button.day')?.focus();
     return;
   }
   const next = moveWeek(e.key, Number(cell.dataset.index), { ctrl: e.ctrlKey || e.metaKey });

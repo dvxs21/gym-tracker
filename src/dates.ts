@@ -70,6 +70,8 @@ const mediumFmt = new Intl.DateTimeFormat(undefined, {
   month: 'short',
   day: 'numeric',
 });
+const rangeShortFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
+const weekdayNarrowFmt = new Intl.DateTimeFormat(undefined, { weekday: 'narrow' });
 const rangeFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
 const monthShortFmt = new Intl.DateTimeFormat(undefined, { month: 'short' });
 const monthLongFmt = new Intl.DateTimeFormat(undefined, { month: 'long', year: 'numeric' });
@@ -82,3 +84,10 @@ export const formatMonthLong = (key: DateKey): string => monthLongFmt.format(par
 /** "Dec 7 – 13, 2026" (locale-aware). */
 export const formatRange = (from: DateKey, to: DateKey): string =>
   rangeFmt.formatRange(parseDateKey(from), parseDateKey(to));
+
+/** "Dec 7 – 13" (no year). */
+export const formatRangeShort = (from: DateKey, to: DateKey): string =>
+  rangeShortFmt.formatRange(parseDateKey(from), parseDateKey(to));
+
+/** "M", "T", "W"… */
+export const formatWeekdayNarrow = (key: DateKey): string => weekdayNarrowFmt.format(parseDateKey(key));

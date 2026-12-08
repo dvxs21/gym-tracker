@@ -24,7 +24,7 @@ async function expectStats(page: Page, expected: string[]) {
 /** A week square, addressed by that week's Monday. */
 const week = (page: Page, monday: string) => page.locator(`#hm-grid button.cell[data-week="${monday}"]`);
 /** A day row in the selected week's details. */
-const day = (page: Page, date: string) => page.locator(`#day-detail button.day-row[data-date="${date}"]`);
+const day = (page: Page, date: string) => page.locator(`#day-detail button.day[data-date="${date}"]`);
 const level = (n: number) => new RegExp(`\\bl${n}\\b`);
 
 async function logWorkout(page: Page, w: { date?: string; minutes: string; exercises: string }) {
@@ -68,7 +68,7 @@ test.describe('logging', () => {
     await open(page);
     await page.evaluate(() => localStorage.setItem('unrelated-app:settings', '{"theme":"light"}'));
     await expectStats(page, ['0', '0', '0']);
-    await expect(page.locator('#day-detail')).toContainText('No workouts yet');
+    await expect(page.locator('#day-detail')).toContainText('Tap a day to log it');
     await expect(week(page, '2026-12-07')).toHaveClass(/is-selected/); // this week is selected by default
 
     await logWorkout(page, { minutes: '45', exercises: '6' });
@@ -77,8 +77,9 @@ test.describe('logging', () => {
     await expectStats(page, ['1', '45', '6']);
     await expect(week(page, '2026-12-07')).toHaveClass(level(1));
     await expect(week(page, '2026-12-07')).toHaveAttribute('aria-label', /this week: 45 minutes, 1 gym day, 6 exercises/);
-    await expect(day(page, '2026-12-08')).toContainText('45 min');
-    await expect(day(page, '2026-12-08')).toContainText('Edit');
+    await expect(day(page, '2026-12-08').locator('.day-dot')).toHaveText('45');
+    await expect(day(page, '2026-12-08')).toHaveAttribute('aria-label', /45 minutes, 6 exercises\. Edit$/);
+    await expect(page.locator('#day-detail .week-summary')).toHaveText('45 min · 1 day · 6 exercises');
 
     await page.reload();
     await expectStats(page, ['1', '45', '6']);
@@ -126,7 +127,7 @@ test.describe('logging', () => {
     await expect(page.locator('#log-dialog')).toBeHidden();
     await expectStats(page, ['1', '20', '3']);
     await expect(week(page, '2026-12-07')).toHaveClass(level(0));
-    await expect(day(page, '2026-12-08')).toContainText('Log');
+    await expect(day(page, '2026-12-08')).toHaveAttribute('aria-label', /no workout\. Log$/);
 
     await page.reload();
     await expectStats(page, ['1', '20', '3']);
@@ -136,15 +137,15 @@ test.describe('logging', () => {
   test('opens a past day from its week square', async ({ page }) => {
     await open(page);
     await week(page, '2026-11-16').click();
-    await expect(page.locator('#day-detail')).toContainText('Nov 16 – 22, 2026');
-    await expect(page.locator('#day-detail button.day-row')).toHaveCount(7);
+    await expect(page.locator('#day-detail .week-title')).toHaveText('Nov 16 – 22');
+    await expect(page.locator('#day-detail button.day')).toHaveCount(7);
     await day(page, '2026-11-17').click();
     await expect(page.locator('#f-date')).toHaveValue('2026-11-17');
     await page.fill('#f-minutes', '61');
     await page.fill('#f-exercises', '4');
     await page.locator('#log-dialog').getByRole('button', { name: 'Save' }).click();
     await expect(week(page, '2026-11-16')).toHaveClass(level(1));
-    await expect(day(page, '2026-11-17')).toContainText('61 min');
+    await expect(day(page, '2026-11-17').locator('.day-dot')).toHaveText('61');
     await expectStats(page, ['0', '0', '0']); // November doesn't count toward December
   });
 
@@ -238,8 +239,9 @@ test.describe('calendar boundaries', () => {
     await expect(last).toHaveClass(/is-today/);
     await expect(last).toHaveClass(level(1));
     await expect(page.locator('#hm-grid button.cell').first()).toHaveAttribute('data-week', '2025-12-08');
-    await expect(day(page, '2026-12-06')).toContainText('35 min'); // Sunday is the last day of its week
-    await expect(page.locator('#day-detail .day-row.is-future')).toHaveCount(0);
+    await expect(page.locator('#day-detail .day').last()).toHaveAttribute('data-date', '2026-12-06'); // Sunday ends its week
+    await expect(day(page, '2026-12-06').locator('.day-dot')).toHaveText('35');
+    await expect(page.locator('#day-detail .day.is-future')).toHaveCount(0);
 
     await at(page, '2026-12-07T00:10:00-08:00'); // Monday
     await page.reload();
@@ -249,7 +251,7 @@ test.describe('calendar boundaries', () => {
     await expect(last).toHaveClass(level(0));
     await expect(week(page, '2026-11-30')).toHaveClass(level(1));
     await expect(week(page, '2025-12-08')).toHaveCount(0); // oldest week dropped off
-    await expect(page.locator('#day-detail .day-row.is-future')).toHaveCount(6);
+    await expect(page.locator('#day-detail .day.is-future')).toHaveCount(6);
     await expectStats(page, ['1', '35', '4']);
   });
 
@@ -260,10 +262,8 @@ test.describe('calendar boundaries', () => {
     await open(page);
     await logWorkout(page, { minutes: '30', exercises: '5' });
     await expectStats(page, ['1', '30', '5']);
-    await expect(page.locator('#month-name')).toHaveText('November 2026');
 
     await page.clock.fastForward('05:00'); // past midnight into December (same week)
-    await expect(page.locator('#month-name')).toHaveText('December 2026');
     await expectStats(page, ['0', '0', '0']);
     await expect(week(page, '2026-11-30')).toHaveClass(/is-today/);
     await expect(week(page, '2026-11-30')).toHaveClass(level(1));
@@ -283,7 +283,7 @@ test.describe('time zones', () => {
     await logWorkout(page, { minutes: '25', exercises: '2' });
     expect(Object.keys(JSON.parse((await stored(page))!).entries)).toEqual(['2026-12-08']);
     await expect(week(page, '2026-12-07')).toHaveClass(/is-today/);
-    await expect(day(page, '2026-12-08')).toContainText('Today');
+    await expect(day(page, '2026-12-08')).toHaveClass(/is-today/);
   });
 });
 
@@ -322,7 +322,7 @@ test.describe('backup', () => {
   test('export then import round-trips the data', async ({ page }, info) => {
     await expectStats(page, ['2', '85', '11']);
     const downloadPromise = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Export JSON' }).click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toBe('gym-tracker-backup-2026-12-08.json');
     const file = info.outputPath('backup.json');
@@ -352,8 +352,8 @@ test.describe('backup', () => {
     await page.locator('#confirm-ok').click();
     await expect(page.locator('#toast')).toHaveText('Imported 3 workouts.');
     await expectStats(page, ['2', '85', '11']);
-    await expect(day(page, '2026-12-03')).not.toContainText('min');
-    await expect(day(page, '2026-12-01')).toContainText('40 min');
+    await expect(day(page, '2026-12-03').locator('.day-dot')).toHaveText('');
+    await expect(day(page, '2026-12-01').locator('.day-dot')).toHaveText('40');
     await page.reload();
     await expectStats(page, ['2', '85', '11']);
     expect(JSON.parse((await stored(page))!)).toEqual(seed);
@@ -437,7 +437,7 @@ test.describe('keyboard', () => {
     await expect(page.locator('#hm-grid [tabindex="0"]')).toHaveCount(1);
     await page.keyboard.press('ArrowLeft');
     await expect(page.locator(':focus')).toHaveAttribute('data-week', '2026-11-30');
-    await expect(page.locator('#day-detail')).toContainText('Nov 30 – Dec 6, 2026');
+    await expect(page.locator('#day-detail .week-title')).toHaveText('Nov 30 – Dec 6');
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('ArrowUp'); // one row = 13 weeks
     await expect(page.locator(':focus')).toHaveAttribute('data-week', '2026-09-07');

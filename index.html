@@ -12,10 +12,7 @@
   <body>
     <div class="app">
       <header class="topbar">
-        <div class="titles">
-          <p class="eyebrow" id="today-label"></p>
-          <h1>Gym Tracker</h1>
-        </div>
+        <h1>Gym Tracker</h1>
         <button type="button" class="btn btn-primary btn-log" id="log-btn">
           <svg aria-hidden="true" viewBox="0 0 20 20" width="18" height="18"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" fill="none"/></svg>
           Log workout
@@ -31,10 +28,7 @@
 
       <main>
         <section class="section" aria-labelledby="month-title">
-          <div class="section-head">
-            <h2 id="month-title">This month</h2>
-            <span class="section-meta" id="month-name"></span>
-          </div>
+          <h2 class="label" id="month-title">This month</h2>
           <div class="card stats" id="stats">
             <div class="stat">
               <span class="stat-value" id="stat-days">0</span>
@@ -51,48 +45,38 @@
           </div>
         </section>
 
-        <section class="card heatmap-card" aria-labelledby="hm-title">
-          <div class="card-head">
-            <h2 id="hm-title">Last 52 weeks</h2>
-            <span class="section-meta" id="year-days"></span>
-          </div>
-
-          <div class="hm-grid" id="hm-grid" role="group" aria-labelledby="hm-title" aria-describedby="hm-help"></div>
-          <p id="hm-help" class="sr-only">
-            Each square is one week, oldest at the top left and this week at the bottom right. Arrow keys move
-            between weeks, up and down by 13 weeks. Press Enter to go to the days of the selected week.
-          </p>
-
-          <div class="legend">
-            <span class="legend-title" id="legend-title">Minutes per week</span>
-            <span class="legend-scale" role="list" aria-labelledby="legend-title">
-              <span class="legend-item" role="listitem"><i class="swatch l0"></i>None</span>
-              <span class="legend-item" role="listitem"><i class="swatch l1"></i>1–89</span>
-              <span class="legend-item" role="listitem"><i class="swatch l2"></i>90–179</span>
-              <span class="legend-item" role="listitem"><i class="swatch l3"></i>180–269</span>
-              <span class="legend-item" role="listitem"><i class="swatch l4"></i>270+</span>
-            </span>
-            <span class="legend-item legend-today"><i class="swatch l0 is-today"></i>This week</span>
-          </div>
-
-          <div class="day-detail" id="day-detail" aria-live="polite"></div>
-        </section>
-
-        <section class="card data-card" aria-labelledby="data-title">
-          <h2 id="data-title">Your data</h2>
-          <p class="muted">
-            Workouts are saved only in this browser on this device. Nothing is uploaded, and there is no sync
-            between devices. Clearing site data or browsing privately can erase them, so export a backup now and then.
-            A copy running on localhost and the published site keep separate data; use export and import to move entries.
-          </p>
-          <p class="muted small" id="entry-count"></p>
-          <div class="data-actions">
-            <button type="button" class="btn btn-secondary" id="export-btn">Export JSON</button>
-            <button type="button" class="btn btn-secondary" id="import-btn">Import JSON</button>
-            <input type="file" id="import-file" accept="application/json,.json" hidden />
+        <section class="section" aria-labelledby="hm-title">
+          <h2 class="label" id="hm-title">Last 52 weeks</h2>
+          <div class="card heatmap-card">
+            <div class="hm-grid" id="hm-grid" role="group" aria-labelledby="hm-title" aria-describedby="hm-help"></div>
+            <p id="hm-help" class="sr-only">
+              Each square is one week, oldest at the top left and this week at the bottom right, shaded by total
+              minutes: none, 1 to 89, 90 to 179, 180 to 269, or 270 and more. Arrow keys move between weeks, up and
+              down by 13 weeks. Press Enter to go to the days of the selected week.
+            </p>
+            <div class="legend" aria-hidden="true">
+              <span>Less</span>
+              <i class="swatch l0" title="No workouts"></i>
+              <i class="swatch l1" title="1–89 min"></i>
+              <i class="swatch l2" title="90–179 min"></i>
+              <i class="swatch l3" title="180–269 min"></i>
+              <i class="swatch l4" title="270+ min"></i>
+              <span>More</span>
+            </div>
+            <div class="day-detail" id="day-detail" aria-live="polite"></div>
           </div>
         </section>
       </main>
+
+      <footer class="footer">
+        <p>Saved only in this browser. It doesn't sync, and clearing site data erases it.</p>
+        <p class="footer-actions">
+          <span id="entry-count"></span>
+          <button type="button" class="link-btn" id="export-btn">Export</button>
+          <button type="button" class="link-btn" id="import-btn">Import</button>
+          <input type="file" id="import-file" accept="application/json,.json" hidden />
+        </p>
+      </footer>
     </div>
 
     <dialog class="sheet" id="log-dialog" aria-labelledby="log-title">
